@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <title>Мои игры</title>
+  <meta name="theme-color" content="#0d0820" />
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Живой фон: цветные пятна света + частицы -->
+  <div class="bg" aria-hidden="true">
+    <div class="blob b1"></div>
+    <div class="blob b2"></div>
+    <div class="blob b3"></div>
+    <div class="grain"></div>
+  </div>
+  <canvas id="sparks" aria-hidden="true"></canvas>
+  <div class="spot" id="spot" aria-hidden="true"></div>
+
+  <!-- Шапка -->
+  <header class="top">
+    <button class="burger" id="burger" aria-label="Открыть меню" aria-controls="drawer" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span class="brand-text">GAME HUB</span>
+    </div>
+    <div class="top-count" id="topCount">4 игры</div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <p class="hero-kicker">Roblox • by subscribers</p>
+      <h1 class="hero-title">
+        <span class="line">Выбирай</span>
+        <span class="line grad">и играй</span>
+      </h1>
+      <p class="hero-sub">Мои игры в одном месте. Каждая растёт по вашим идеям из комментариев.</p>
+    </section>
+
+    <nav class="chips" id="chips" aria-label="Фильтр по жанру">
+      <button class="chip active" data-f="all">Все</button>
+      <button class="chip" data-f="sim">🌱 Симуляторы</button>
+      <button class="chip" data-f="shooter">🔫 Шутеры</button>
+      <button class="chip" data-f="horror">🕯️ Хоррор</button>
+    </nav>
+
+    <section class="list" id="list"></section>
+
+    <footer class="foot">Сделано с 🥒 и любовью к кубикам</footer>
+  </main>
+
+  <!-- Левая шторка -->
+  <div class="scrim" id="scrim"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-glow"></div>
+    <button class="drawer-close" id="drawerClose" aria-label="Закрыть">✕</button>
+    <div class="drawer-head">
+      <div class="avatar"><span>🥒</span></div>
+      <div>
+        <div class="drawer-name" id="authorName"></div>
+        <div class="drawer-role">Roblox-разработчик</div>
+      </div>
+    </div>
+    <p class="drawer-about" id="authorAbout"></p>
+
+    <div class="drawer-stats" id="drawerStats"></div>
+
+    <div class="drawer-label">Ссылки</div>
+    <nav class="links" id="links"></nav>
+
+    <div class="drawer-foot">Открыто в Telegram • v1.0</div>
+  </aside>
+
+  <!-- Всплывающая подсказка -->
+  <div class="toast" id="toast"></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
