@@ -2,14 +2,22 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
   <title>Мои игры</title>
   <meta name="theme-color" content="#0d0820" />
-  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <meta name="color-scheme" content="dark" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="preconnect" href="https://telegram.org" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <!-- Первая обложка грузится заранее, пока парсится остальное -->
+  <link rel="preload" as="image" href="img/sm/pickle-farm.webp" media="(max-width: 599px)" fetchpriority="high" />
+  <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800;900&family=Manrope:wght@500;600;700;800&display=swap&subset=cyrillic" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=2" />
+  <!-- defer: скрипты не блокируют отрисовку, порядок выполнения сохраняется -->
+  <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
+  <script src="config.js?v=2" defer></script>
+  <script src="app.js?v=2" defer></script>
 </head>
 <body>
   <!-- Живой фон: цветные пятна света + частицы -->
@@ -81,7 +89,5 @@
   <!-- Всплывающая подсказка -->
   <div class="toast" id="toast"></div>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
 </body>
 </html>

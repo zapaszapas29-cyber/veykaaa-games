@@ -10,26 +10,48 @@
   --pink: #ff4fd8;
   --gold: #ffc83d;
   --ease: cubic-bezier(.22, 1, .36, 1);
-  --safe-top: env(safe-area-inset-top, 0px);
+  /* Вырезы экрана: системные + те, что сообщает Telegram (полноэкранный режим, «чёлка») */
+  --safe-top: calc(max(env(safe-area-inset-top, 0px), var(--tg-safe-area-inset-top, 0px)) + var(--tg-content-safe-area-inset-top, 0px));
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
+  --vh: var(--tg-viewport-stable-height, 100dvh);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
+html {
+  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  overscroll-behavior-y: none;          /* без «резинки», которая дёргает Telegram-окно */
+  scroll-padding-top: calc(70px + var(--safe-top));
+}
 body {
   font-family: "Manrope", system-ui, sans-serif;
   color: var(--text);
-  background: radial-gradient(120% 80% at 50% -10%, #2a1460 0%, var(--bg) 55%) fixed, var(--bg);
-  min-height: 100vh;
+  background: var(--bg);
+  min-height: var(--vh);
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
-button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+button {
+  font: inherit; color: inherit; border: 0; background: none; cursor: pointer;
+  touch-action: manipulation;           /* мгновенный отклик на тап, без задержки двойного тапа */
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+}
+img { -webkit-user-drag: none; -webkit-touch-callout: none; user-select: none; }
+html.drawer-lock, html.drawer-lock body { overflow: hidden; }
 
 /* ---------- Фон ---------- */
-.bg { position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none; }
+.bg {
+  position: fixed; inset: 0; z-index: -2; overflow: hidden; pointer-events: none;
+  background: radial-gradient(120% 80% at 50% -10%, #2a1460 0%, var(--bg) 55%);
+  transform: translateZ(0);
+}
+/* Пятна уже мягкие за счёт градиента — без тяжёлого blur() и blend-режимов */
 .blob {
   position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%;
-  filter: blur(80px); opacity: .45; mix-blend-mode: screen;
+  opacity: .45;
   animation: drift 22s ease-in-out infinite alternate;
+  will-change: transform;
 }
 .b1 { background: radial-gradient(circle, #7c3aed 0%, transparent 65%); top: -30vmax; left: -25vmax; }
 .b2 { background: radial-gradient(circle, #9be22a 0%, transparent 60%); bottom: -40vmax; right: -30vmax; opacity: .25; animation-duration: 28s; }
@@ -358,6 +380,73 @@ body.drawer-open .drawer > :nth-child(8) { transition-delay: .4s; }
 
 /* Конфетти-взрыв при нажатии «Играть» */
 .burst { position: fixed; z-index: 70; pointer-events: none; font-size: 20px; will-change: transform, opacity; }
+
+/* ============================================================
+   ТЕЛЕФОНЫ И ПЛАНШЕТЫ
+   ============================================================ */
+
+/* Карточка вне экрана — её анимации стоят на паузе и не грузят процессор */
+.card.off *, .card.off::before, .card.off::after { animation-play-state: paused !important; }
+
+/* Сенсорные экраны: нет курсора — убираем то, что под него, и «залипающий» hover */
+@media (hover: none), (pointer: coarse) {
+  .spot, .grain { display: none; }
+  .top { backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+  .badge { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(10, 6, 24, .78); }
+  .scrim { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(5, 2, 15, .7); }
+  .burger:hover span:nth-child(2) { width: 14px; }
+  .card:hover::after { opacity: .28; }
+  .card:hover .cover img { filter: none; }
+  .link:hover { transform: none; border-color: rgba(255,255,255,.09); }
+  .link:hover::before { opacity: 0; }
+  .link:hover .arr { transform: none; opacity: .6; }
+  .play:hover { filter: none; }
+  .play:hover .tri { transform: none; }
+  /* Тактильный отклик на нажатие вместо hover */
+  .card:active::after { opacity: .5; }
+  .link:active { border-color: color-mix(in srgb, var(--c) 55%, transparent); }
+  .chip, .toggle, .link, .play, .burger { -webkit-user-select: none; user-select: none; }
+}
+
+/* Фильтры листаются пальцем с «защёлкиванием» */
+.chips { scroll-snap-type: x proximity; scroll-padding: 0 16px; margin: 0 -16px; padding-left: 18px; padding-right: 18px; overscroll-behavior-x: contain; }
+.chip { scroll-snap-align: start; min-height: 40px; }
+/* Удобные зоны нажатия (минимум ~44px) */
+.toggle { min-height: 40px; padding: 8px 0; }
+.drawer { overscroll-behavior: contain; padding-bottom: calc(22px + var(--safe-bottom)); }
+.wrap { padding-bottom: calc(40px + var(--safe-bottom)); }
+
+/* Маленькие телефоны (iPhone SE, старые Android) */
+@media (max-width: 360px) {
+  .wrap { padding-left: 12px; padding-right: 12px; }
+  .top { padding-left: 12px; padding-right: 12px; }
+  .chips { margin: 0 -12px; padding-left: 14px; padding-right: 14px; }
+  .cover { height: 180px; }
+  .title { font-size: 18px; }
+  .body { padding: 14px 14px 16px; }
+  .play { padding: 14px; font-size: 14px; }
+  .hero-sub { font-size: 14px; }
+  .brand { font-size: 13px; }
+}
+/* Телефон, повёрнутый горизонтально: обложка ниже, чтобы карточка влезала */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cover { height: 170px; }
+  .hero { padding-top: 12px; }
+}
+/* Планшеты и десктоп-Telegram: две колонки */
+@media (min-width: 760px) {
+  .wrap { max-width: 980px; }
+  .list { grid-template-columns: 1fr 1fr; align-items: start; }
+  .hero-sub { max-width: 46ch; }
+}
+
+/* Слабые устройства (мало памяти/ядер, режим экономии трафика): облегчённый режим */
+.lite .blob, .lite .drawer-glow, .lite .avatar, .lite .brand-dot { animation: none; }
+.lite .grain, .lite #sparks, .lite .spot { display: none; }
+.lite .top { backdrop-filter: none; -webkit-backdrop-filter: none; background: rgba(13, 8, 32, .96); }
+.lite .cover img { animation: none !important; transform: scale(1.08); }
+.lite .card::before { animation-duration: 12s; }
+.lite .sheen { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }

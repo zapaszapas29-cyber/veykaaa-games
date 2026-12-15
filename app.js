@@ -5,6 +5,17 @@
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const $ = (s, r = document) => r.querySelector(s);
 
+  // ---------- Что за устройство ----------
+  const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches; // мышь
+  const conn = navigator.connection || {};
+  const lite =
+    reduceMotion ||
+    conn.saveData === true ||
+    (navigator.deviceMemory && navigator.deviceMemory <= 3) ||
+    (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+  if (lite) document.documentElement.classList.add("lite");
+  const sm = (src) => src.replace(/^img\//, "img/sm/"); // лёгкая версия обложки для телефонов
+
   // ---------- Telegram ----------
   if (tg) {
     tg.ready();
@@ -49,7 +60,11 @@
     card.style.setProperty("--a2", g.accent2);
     card.innerHTML = `
       <div class="cover">
-        <img src="${esc(g.cover)}" alt="${esc(g.title)}" style="object-position:${esc(g.focus || "50% 50%")}" loading="${i < 2 ? "eager" : "lazy"}" decoding="async" />
+        <picture>
+          <source media="(min-width: 600px)" srcset="${esc(g.cover)}" />
+          <img src="${esc(sm(g.cover))}" alt="${esc(g.title)}" style="object-position:${esc(g.focus || "50% 50%")}"
+               loading="${i < 2 ? "eager" : "lazy"}" ${i === 0 ? 'fetchpriority="high"' : ""} decoding="async" draggable="false" />
+        </picture>
         <div class="fade"></div>
         <div class="sheen"></div>
         <div class="glare"></div>
@@ -127,8 +142,15 @@
   }, { threshold: 0.12 });
   cards.forEach((c) => io.observe(c));
 
-  // Наклон карточки + блик за пальцем
-  if (!reduceMotion) {
+  // Анимации карточек, ушедших за экран, ставим на паузу
+  const vis = new IntersectionObserver((entries) => {
+    entries.forEach((en) => en.target.classList.toggle("off", !en.isIntersecting));
+  }, { rootMargin: "120px 0px" });
+  cards.forEach((c) => vis.observe(c));
+
+  // Наклон карточки + блик за курсором — только с мышью.
+  // На телефоне наклон мешал бы прокрутке и лишний раз перерисовывал карточку.
+  if (!reduceMotion && finePointer) {
     cards.forEach((card) => {
       let raf = 0;
       const move = (e) => {
@@ -161,9 +183,12 @@
 
   // Пятно света за курсором / пальцем
   const spot = $("#spot");
-  let spotT;
-  window.addEventListener("pointermove", (e) => {
-    spot.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
+  let spotT, spotRaf = 0;
+  if (finePointer && !lite) window.addEventListener("pointermove", (e) => {
+    cancelAnimationFrame(spotRaf);
+    spotRaf = requestAnimationFrame(() => {
+      spot.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+    });
     spot.classList.add("on");
     clearTimeout(spotT);
     spotT = setTimeout(() => spot.classList.remove("on"), 1600);
@@ -226,6 +251,7 @@
   const onBack = () => setDrawer(false);
   function setDrawer(open) {
     document.body.classList.toggle("drawer-open", open);
+    document.documentElement.classList.toggle("drawer-lock", open); // страница под шторкой не скроллится
     burger.setAttribute("aria-expanded", open);
     drawer.setAttribute("aria-hidden", !open);
     haptic(open ? "medium" : "light");
@@ -267,14 +293,29 @@
   }
 
   // ---------- Частицы-светлячки на фоне ----------
+  // Оптимизации: светлячки рисуются из готовых спрайтов (а не градиентом каждый кадр),
+  // на телефоне их меньше и кадров 30 в секунду, а когда приложение свёрнуто — всё стоит.
   const cv = $("#sparks");
-  const ctx = cv.getContext("2d");
+  const ctx = cv.getContext("2d", { alpha: true });
   const COLORS = ["155,226,42", "180,140,255", "255,200,61", "255,79,216", "120,200,255"];
+  const SPRITE = 64;
+  const sprites = COLORS.map((c) => {
+    const s = document.createElement("canvas");
+    s.width = s.height = SPRITE;
+    const g = s.getContext("2d");
+    const grd = g.createRadialGradient(SPRITE / 2, SPRITE / 2, 0, SPRITE / 2, SPRITE / 2, SPRITE / 2);
+    grd.addColorStop(0, `rgba(${c},1)`);
+    grd.addColorStop(0.35, `rgba(${c},.45)`);
+    grd.addColorStop(1, `rgba(${c},0)`);
+    g.fillStyle = grd;
+    g.fillRect(0, 0, SPRITE, SPRITE);
+    return s;
+  });
   let W, H, dpr, parts = [];
   const resize = () => {
-    dpr = Math.min(devicePixelRatio || 1, 2);
-    W = cv.width = innerWidth * dpr;
-    H = cv.height = innerHeight * dpr;
+    dpr = Math.min(devicePixelRatio || 1, finePointer ? 2 : 1.5);
+    W = cv.width = Math.round(innerWidth * dpr);
+    H = cv.height = Math.round(innerHeight * dpr);
     cv.style.width = innerWidth + "px";
     cv.style.height = innerHeight + "px";
   };
@@ -285,15 +326,22 @@
     vy: -(Math.random() * 0.35 + 0.12) * dpr,
     vx: (Math.random() - 0.5) * 0.15 * dpr,
     ph: Math.random() * Math.PI * 2,
-    c: COLORS[(Math.random() * COLORS.length) | 0],
+    s: sprites[(Math.random() * sprites.length) | 0],
   });
   resize();
-  addEventListener("resize", resize);
-  if (!reduceMotion) {
-    const count = Math.min(46, Math.round((innerWidth * innerHeight) / 14000));
+  // Telegram на телефоне меняет высоту окна при разворачивании — пересчитываем без дёрганий
+  let rT;
+  addEventListener("resize", () => { clearTimeout(rT); rT = setTimeout(resize, 150); });
+
+  if (!lite) {
+    const maxCount = finePointer ? 46 : 22;
+    const count = Math.min(maxCount, Math.round((innerWidth * innerHeight) / 14000));
     for (let i = 0; i < count; i++) parts.push(spawn(true));
-    let last = performance.now();
+    const frameMs = finePointer ? 0 : 1000 / 30;
+    let last = performance.now(), raf = 0, running = false;
     const tick = (t) => {
+      raf = requestAnimationFrame(tick);
+      if (t - last < frameMs) return;
       const dt = Math.min(3, (t - last) / 16.7);
       last = t;
       ctx.clearRect(0, 0, W, H);
@@ -301,18 +349,21 @@
       for (const p of parts) {
         p.y += p.vy * dt;
         p.x += (p.vx + Math.sin(t / 1400 + p.ph) * 0.12 * dpr) * dt;
-        const a = 0.35 + 0.35 * Math.sin(t / 600 + p.ph);
-        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 5);
-        g.addColorStop(0, `rgba(${p.c},${a})`);
-        g.addColorStop(1, `rgba(${p.c},0)`);
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * 5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.globalAlpha = 0.35 + 0.35 * Math.sin(t / 600 + p.ph);
+        const d = p.r * 10;
+        ctx.drawImage(p.s, p.x - d / 2, p.y - d / 2, d, d);
         if (p.y < -20) Object.assign(p, spawn(false));
       }
-      requestAnimationFrame(tick);
+      ctx.globalAlpha = 1;
     };
-    requestAnimationFrame(tick);
+    const play = () => { if (!running) { running = true; last = performance.now(); raf = requestAnimationFrame(tick); } };
+    const stop = () => { running = false; cancelAnimationFrame(raf); };
+    play();
+    document.addEventListener("visibilitychange", () => (document.hidden ? stop() : play()));
+    // Telegram 8.0+: мини-приложение свернули/развернули
+    if (tg && tg.onEvent) {
+      tg.onEvent("deactivated", stop);
+      tg.onEvent("activated", play);
+    }
   }
 })();
